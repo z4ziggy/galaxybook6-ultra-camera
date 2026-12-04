@@ -1,12 +1,32 @@
-# Galaxy Book6 Ultra webcam driver for Linux
+# Galaxy Book6 Ultra and Pro webcam driver for Linux
 
-Makes the built-in front camera of the **Samsung Galaxy Book6 Ultra** work on
-Linux. After installing, the camera shows up as an ordinary webcam called
-**Virtual Camera** in Google Meet, Zoom, Teams in the browser, and other video
-apps.
+> **This is the maintained fork** of
+> [MarcoGlauser/galaxybook6-ultra-camera](https://github.com/MarcoGlauser/galaxybook6-ultra-camera).
+> Upstream has had no commits since September 2026. On top of Marco's work,
+> this fork adds:
+>
+> - a fix for a sensor-driver deadlock that could hang the camera until
+>   reboot
+> - support for any kernel with the staging IPU7 driver (XanMod, newer
+>   Ubuntu), not only Ubuntu's 7.0
+> - 1920×1080 NV12 output instead of 1280×720 YUY2
+> - a fix for the camera dying after a kernel update on dracut systems
+>   (Ubuntu 26.04, Fedora)
+>
+> The same changes are offered upstream as pull requests #1–#4. Please report
+> problems [here](https://github.com/z4ziggy/galaxybook6-ultra-camera/issues).
 
-Tested on Ubuntu 26.04 LTS with kernel 7.0 (`7.0.0-34-generic`), on the
-Galaxy Book6 Ultra (model PAMC, `PAMC-960UJH-PTLH-0`).
+Makes the built-in front camera of the **Samsung Galaxy Book6 Ultra** and
+**Galaxy Book6 Pro** work on Linux. After installing, the camera shows up as
+an ordinary webcam called **Virtual Camera** in Google Meet, Zoom, Teams in
+the browser, and other video apps.
+
+Tested on Ubuntu 26.04 LTS:
+
+- Galaxy Book6 Ultra (model PAMC, `PAMC-960UJH-PTLH-0`), kernel 7.0
+  (`7.0.0-34-generic`), tested upstream before this fork's changes
+- Galaxy Book6 Pro, XanMod kernels 7.2.15, 7.3.6 and 7.3.7, with this
+  fork's changes
 
 ## What it does
 
@@ -23,8 +43,8 @@ Galaxy Book6 Ultra (model PAMC, `PAMC-960UJH-PTLH-0`).
 
 ## What is missing
 
-- **Other laptops.** It is only tested on the Galaxy Book6 Ultra. Other
-  laptops with the same camera may need changes.
+- **Other laptops.** It is only tested on the Galaxy Book6 Ultra and Pro.
+  Other laptops with the same camera may need changes.
 - **Match Windows in low light.** The picture is grainier than on Windows,
   especially in a dim room.
 - **Windows Hello face login, background blur, or other Windows camera
@@ -36,7 +56,8 @@ Galaxy Book6 Ultra (model PAMC, `PAMC-960UJH-PTLH-0`).
 
 ## Requirements
 
-- Ubuntu 26.04 on a Galaxy Book6 Ultra
+- Ubuntu 26.04 on a Galaxy Book6 Ultra or Pro, with Ubuntu's kernel or any
+  other kernel that has the staging `intel_ipu7` driver (Linux 6.17 or newer)
 - Secure Boot with a Machine Owner Key enrolled (step 1 below), or Secure Boot
   turned off
 - An internet connection: the installer downloads Intel's camera software
@@ -64,6 +85,8 @@ password. Skipping that screen discards the request. Confirm with
 ### 2. Install
 
 ```bash
+git clone https://github.com/z4ziggy/galaxybook6-ultra-camera
+cd galaxybook6-ultra-camera
 sudo ./install.sh
 sudo reboot
 ```
@@ -230,10 +253,28 @@ only Ubuntu's.
 
 Building for a new kernel therefore needs a network connection.
 
+On systems that build the initramfs with dracut (Ubuntu 26.04, Fedora), the
+installer adds `/etc/dracut.conf.d/galaxybook6-camera.conf` to keep the
+camera modules out of it. Otherwise dracut copies them into the initramfs of
+the next kernel, where the IPU7 probes before its firmware is reachable
+(`ipu7ptl_fw.bin failed with error -2`) and the camera stays dead until the
+driver is rebound. If an older install hit this, rebind it without a reboot:
+
+```bash
+echo 0000:00:05.0 | sudo tee /sys/bus/pci/drivers/intel-ipu7/bind
+sudo systemctl restart v4l2-relayd@sc200pc
+```
+
 Tested on Ubuntu 26.04 with its 7.0 kernel (Galaxy Book6 Ultra), and with
-XanMod 7.2.15 and 7.3.6 (Galaxy Book6 Pro).
+XanMod 7.2.15, 7.3.6 and 7.3.7 (Galaxy Book6 Pro).
 
 ## Credits and licence
+
+This repository was created by **Marco Glauser**
+([MarcoGlauser/galaxybook6-ultra-camera](https://github.com/MarcoGlauser/galaxybook6-ultra-camera)),
+who brought up the hardware ISP path and the Windows graph and tuning
+conversion. This fork is maintained by
+[z4ziggy](https://github.com/z4ziggy).
 
 The sensor driver was written by **James Abbott**
 ([Jabbslad/sc200pc-linux](https://github.com/Jabbslad/sc200pc-linux)) for the
