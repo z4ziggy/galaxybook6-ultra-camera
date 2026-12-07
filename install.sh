@@ -107,8 +107,21 @@ rm -rf /opt/ipu7-camera
 cp -a "$HERE/ipu7-hal/work/stage/opt/ipu7-camera" /opt/ipu7-camera
 chown -R root:root /opt/ipu7-camera
 install -Dm 644 "$HERE/ipu7-hal/70-ipu7-psys.rules" /etc/udev/rules.d/70-ipu7-psys.rules
+install -Dm 644 "$HERE/ipu7-hal/71-ipu7-isys.rules" /etc/udev/rules.d/71-ipu7-isys.rules
 udevadm control --reload
 udevadm trigger --subsystem-match=intel-ipu7-psys
+# Move the raw ISYS nodes off the user's seat now. The ACLs logind already
+# granted on them stay until the nodes are recreated, so drop those as well.
+udevadm trigger --action=change --subsystem-match=video4linux \
+    --attr-match=name='Intel IPU7 ISYS*'
+udevadm settle --timeout=10 || true
+if command -v setfacl >/dev/null; then
+    for node in /sys/class/video4linux/video*; do
+        if [[ $(<"$node/name") == "Intel IPU7 ISYS"* ]]; then
+            setfacl -b "/dev/${node##*/}"
+        fi
+    done
+fi
 
 # dracut (Ubuntu 26.04, Fedora) would otherwise put these modules in the
 # initramfs of every kernel installed from now on, where the IPU firmware is

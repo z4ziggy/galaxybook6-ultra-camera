@@ -140,6 +140,11 @@ If the camera is missing, check the service that feeds it:
 systemctl status v4l2-relayd@sc200pc
 ```
 
+If its log repeats `VIDIOC_REQBUFS error: Device or resource busy`, another
+app holds a raw IPU7 node (`sudo fuser -v /dev/video*` names it). Installs
+from before 2026-12-07 let browsers list those nodes as "ipu7" cameras.
+Close that app, then restart the service.
+
 ## How it works
 
 Out of the box, Ubuntu already loads the IPU7 driver and its firmware, and it
@@ -171,6 +176,12 @@ SC200PC ─CSI─▶ IPU7 ISYS ─▶ Intel camera HAL (PSYS, 3A) ─▶ icamera
   the loopback device, and closes the camera when the last one stops. The
   WirePlumber rule `51-ipu7-isp.conf` keeps browsers from also seeing the
   raw sensor as a second camera.
+- **Raw capture nodes.** The IPU7 adds about 32 raw `/dev/video*` nodes,
+  which Chrome and Firefox (reading V4L2 directly) list as "ipu7" cameras.
+  An app that opens one takes the sensor from the relay, and Virtual Camera
+  stays dark until that app is restarted. The udev rule
+  `ipu7-hal/71-ipu7-isys.rules` puts these nodes on a seat with no session,
+  so only root and the `video` group can open them and apps never list them.
 - **Graph settings.** The Windows file uses Intel's static-graph format with
   a Windows-only structure version, a two-exposure (DOL) graph, and a packed
   ISYS input layout. `ipu7-hal/` stamps it with the Linux release's hashes,
@@ -185,7 +196,8 @@ SC200PC ─CSI─▶ IPU7 ISYS ─▶ Intel camera HAL (PSYS, 3A) ─▶ icamera
   may stretch the frame down to 24 fps; analogue gain is capped at 11x.
 
 `ipu7-hal/` holds these tools and patches, plus the test scripts used to
-develop them (`run.sh`, `control-test.sh`, `noise-measure.py` and others).
+develop them (`run.sh`, `control-test.sh`, `noise-measure.py` and others);
+run those as root or as a member of the `video` group.
 `get-windows-files.sh` fetches and checks the Windows files, and
 `packages.txt` lists the Ubuntu packages the installer adds.
 
